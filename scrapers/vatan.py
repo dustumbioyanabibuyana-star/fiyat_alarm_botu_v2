@@ -256,13 +256,15 @@ class VatanScraper(BaseScraper):
                 )
             )
 
-        # Deduplicate products by URL within the page, always preferring lower / campaign prices
+        # Deduplicate products by URL within the page, always preferring lower / campaign prices (excluding 0)
         deduped: Dict[str, ParsedProduct] = {}
         for p in products:
             if p.url not in deduped:
                 deduped[p.url] = p
             else:
-                if p.effective_price < deduped[p.url].effective_price:
+                if deduped[p.url].effective_price <= 0 and p.effective_price > 0:
+                    deduped[p.url] = p
+                elif p.effective_price > 0 and p.effective_price < deduped[p.url].effective_price:
                     deduped[p.url] = p
 
         return list(deduped.values())
