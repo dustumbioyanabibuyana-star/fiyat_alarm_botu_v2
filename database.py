@@ -185,8 +185,9 @@ class Database:
             if existing is None:
                 is_new_product = True
                 is_price_drop = False
-                lowest_price = effective_price
-                current_price = effective_price
+                has_valid_price = bool(effective_price is not None and effective_price > 0)
+                lowest_price = effective_price if has_valid_price else 0.0
+                current_price = effective_price if has_valid_price else 0.0
 
                 cursor.execute("""
                     INSERT INTO products (
@@ -201,11 +202,12 @@ class Database:
                 ))
                 product_id = cursor.lastrowid
 
-                # Initial history record
-                cursor.execute("""
-                    INSERT INTO price_history (product_id, price, campaign_name, recorded_at)
-                    VALUES (?, ?, ?, ?)
-                """, (product_id, effective_price, campaign_name, now_str))
+                # Initial history record only if price is valid (> 0)
+                if has_valid_price:
+                    cursor.execute("""
+                        INSERT INTO price_history (product_id, price, campaign_name, recorded_at)
+                        VALUES (?, ?, ?, ?)
+                    """, (product_id, effective_price, campaign_name, now_str))
 
             else:
                 is_new_product = False
@@ -213,8 +215,28 @@ class Database:
                 old_lowest_price = existing["lowest_price"]
                 product_id = existing["id"]
 
-                is_price_drop = bool(effective_price < old_current_price)
-                new_lowest_price = min(old_lowest_price, effective_price)
+                has_valid_price = bool(effective_price is not None and effective_price > 0)
+                if has_valid_price:
+                    is_price_drop = bool(
+                        old_current_price is not None
+                        and old_current_price > 0
+                        and effective_price < old_current_price
+                    )
+                    new_lowest_price = (
+                        min(old_lowest_price, effective_price)
+                        if (old_lowest_price is not None and old_lowest_price > 0)
+                        else effective_price
+                    )
+                    saved_current_price = effective_price
+                else:
+                    is_price_drop = False
+                    new_lowest_price = old_lowest_price
+                    saved_current_price = (
+                        old_current_price
+                        if (old_current_price is not None and old_current_price > 0)
+                        else 0.0
+                    )
+
                 prod_category = category if category else existing["category"]
 
                 cursor.execute("""
@@ -232,12 +254,12 @@ class Database:
                     WHERE id = ?
                 """, (
                     title, store, prod_category,
-                    effective_price, normal_price, campaign_price, campaign_name,
+                    saved_current_price, normal_price, campaign_price, campaign_name,
                     new_lowest_price, stock_int, now_str, product_id
                 ))
 
-                # Record history if price changed
-                if effective_price != old_current_price:
+                # Record history only if valid price changed
+                if has_valid_price and effective_price != old_current_price:
                     cursor.execute("""
                         INSERT INTO price_history (product_id, price, campaign_name, recorded_at)
                         VALUES (?, ?, ?, ?)

@@ -151,6 +151,48 @@ def test_upsert_price_same_or_higher(temp_db):
     assert prod_higher["lowest_price"] == 5000.0  # lowest preserved!
 
 
+def test_zero_or_negative_price_never_triggers_drop_or_corrupts_lowest(temp_db):
+    """
+    Test edge-case protection:
+    If a product becomes unpriced (price=0.0 or None), it must NEVER be detected as
+    a price drop, must not overwrite lowest_price with 0, and must not log to price_history.
+    """
+    # 1. Product exists at 17,459 TL
+    prod, is_new, is_drop = temp_db.upsert_product(
+        url="https://www.vatanbilgisayar.com/xpg-ram.html",
+        title="XPG 16GB DDR5 6000MHz",
+        store="Vatan Bilgisayar",
+        normal_price=17459.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=True,
+    )
+    assert is_new is True
+    assert prod["current_price"] == 17459.0
+    assert prod["lowest_price"] == 17459.0
+
+    # 2. Product scraped with 0.0 TL (e.g. out of stock / missing price badge)
+    prod_zero, is_new_zero, is_drop_zero = temp_db.upsert_product(
+        url="https://www.vatanbilgisayar.com/xpg-ram.html",
+        title="XPG 16GB DDR5 6000MHz",
+        store="Vatan Bilgisayar",
+        normal_price=0.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=False,
+    )
+    assert is_new_zero is False
+    assert is_drop_zero is False  # Must NOT trigger 100% price drop!
+    assert prod_zero["current_price"] == 17459.0  # Retains last known positive price
+    assert prod_zero["lowest_price"] == 17459.0  # Lowest must NOT be 0!
+    assert prod_zero["is_in_stock"] == 0
+
+    # History should still only have the initial 17,459 record
+    hist = temp_db.get_product_history(prod["id"])
+    assert len(hist) == 1
+    assert hist[0]["price"] == 17459.0
+
+
 def test_upsert_stock_status_change(temp_db):
     """Test stock status update (in stock -> out of stock -> in stock)."""
     # In stock initially

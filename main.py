@@ -582,51 +582,52 @@ class PriceTrackerEngine:
                 else:
                     logger.debug(f"[Stok Bildirimi Atlandı] {parsed.title} için notify_restock kapalı.")
 
-            # 2. Price drop alert (price decreased)
-            if is_price_drop and old_price is not None:
+            # 2. Price drop alert (price decreased to a valid positive price)
+            if is_price_drop and old_price is not None and old_price > 0:
                 new_price = float(updated_row["current_price"])
-                saving_tl = old_price - new_price
-                discount_pct = (saving_tl / old_price * 100.0) if old_price > 0 else 0.0
+                if new_price > 0:
+                    saving_tl = old_price - new_price
+                    discount_pct = (saving_tl / old_price * 100.0) if old_price > 0 else 0.0
 
-                # Check minimum threshold criteria (either minimum TL or minimum percent)
-                if saving_tl >= self.min_discount_tl or discount_pct >= self.min_discount_percent:
-                    is_lowest = (old_lowest is None) or (new_price <= old_lowest)
-                    self.ui.log_price_drop(
-                        title=parsed.title,
-                        store=updated_row.get("store", "Bilinmiyor"),
-                        old_price=old_price,
-                        new_price=new_price,
-                        saving=saving_tl,
-                        pct=discount_pct,
-                        url=parsed.url,
-                    )
-                    try:
-                        if __package__:
-                            from .analytics import analyze_discount
-                        else:
-                            from analytics import analyze_discount
-                        fake_analysis = analyze_discount(
-                            db=self.db,
-                            product_id=updated_row["id"],
+                    # Check minimum threshold criteria (either minimum TL or minimum percent)
+                    if saving_tl >= self.min_discount_tl or discount_pct >= self.min_discount_percent:
+                        is_lowest = (old_lowest is None or old_lowest <= 0) or (new_price <= old_lowest)
+                        self.ui.log_price_drop(
+                            title=parsed.title,
+                            store=updated_row.get("store", "Bilinmiyor"),
+                            old_price=old_price,
                             new_price=new_price,
-                            claimed_old_price=old_price,
+                            saving=saving_tl,
+                            pct=discount_pct,
+                            url=parsed.url,
                         )
-                    except Exception:
-                        fake_analysis = None
+                        try:
+                            if __package__:
+                                from .analytics import analyze_discount
+                            else:
+                                from analytics import analyze_discount
+                            fake_analysis = analyze_discount(
+                                db=self.db,
+                                product_id=updated_row["id"],
+                                new_price=new_price,
+                                claimed_old_price=old_price,
+                            )
+                        except Exception:
+                            fake_analysis = None
 
-                    self.notifier.send_price_drop(
-                        updated_row,
-                        old_price=old_price,
-                        new_price=new_price,
-                        is_lowest=is_lowest,
-                        fake_analysis=fake_analysis,
-                    )
-                    stats["price_drops"] += 1
-                else:
-                    logger.debug(
-                        f"[Eşik Altı] {parsed.title}: -{saving_tl:.2f} TL (%{discount_pct:.1f}) "
-                        f"< Eşik ({self.min_discount_tl} TL / %{self.min_discount_percent})"
-                    )
+                        self.notifier.send_price_drop(
+                            updated_row,
+                            old_price=old_price,
+                            new_price=new_price,
+                            is_lowest=is_lowest,
+                            fake_analysis=fake_analysis,
+                        )
+                        stats["price_drops"] += 1
+                    else:
+                        logger.debug(
+                            f"[Eşik Altı] {parsed.title}: -{saving_tl:.2f} TL (%{discount_pct:.1f}) "
+                            f"< Eşik ({self.min_discount_tl} TL / %{self.min_discount_percent})"
+                        )
 
     @staticmethod
     def interleave_targets(targets: List[Any]) -> List[Any]:
