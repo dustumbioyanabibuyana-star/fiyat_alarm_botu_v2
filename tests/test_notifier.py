@@ -146,7 +146,7 @@ class TestSendPriceDrop:
         assert "8.000 TL" in text   # New price
         assert "2.000 TL" in text   # Saving amount
         assert "%20" in text or "20%" in text or "20.0" in text  # Discount %
-        assert "İndirim" in text or "DÜŞTÜ" in text
+        assert "FİYAT DÜŞTÜ" not in text
 
     def test_send_price_drop_with_night_campaign(self, notifier, mock_session, sample_product):
         sample_product["campaign_name"] = "🌙 Gece'ye özel Sepette İndirim!"
@@ -174,7 +174,9 @@ class TestSendPriceDrop:
 
         payload = mock_session.post.call_args[1]["json"]
         text = payload["text"]
-        assert "EN DÜŞÜK" in text.upper() or "REKOR" in text.upper()
+        # "Tarihi En Düşük Fiyat" phrases removed per user request
+        assert "TARİHİ EN DÜŞÜK" not in text.upper()
+        assert "DİP FİYAT" not in text.upper()
 
     def test_send_price_drop_with_parsed_product_object(self, notifier, mock_session):
         parsed = ParsedProduct(
@@ -199,7 +201,8 @@ class TestSendPriceDrop:
         payload = mock_session.post.call_args[1]["json"]
         text = payload["text"]
         markup = payload["reply_markup"]
-        assert "FİYAT DÜŞTÜ" in text
+        # "FİYAT DÜŞTÜ" header removed per user request
+        assert "FİYAT DÜŞTÜ" not in text
         assert "(%8.0)" in text
         assert "9.200 TL" in text
         assert "10.000 TL" in text
@@ -236,7 +239,8 @@ class TestSendPriceDrop:
         text = payload["text"]
         markup = payload["reply_markup"]
         assert "FİYAT HATASI" not in text
-        assert "GECEYE ÖZEL İNDİRİM" in text
+        assert "🌙" in text
+        assert "Gece'ye özel Sepette" in text
         assert "🛍️ Ürünü İncele / Satın Al" in markup["inline_keyboard"][0][0]["text"]
 
     def test_night_campaign_tier2_hot_deal(self, notifier, mock_session, sample_product):
@@ -248,7 +252,7 @@ class TestSendPriceDrop:
         text = payload["text"]
         markup = payload["reply_markup"]
         assert "FİYAT HATASI" not in text
-        assert "GECEYE ÖZEL SICAK FIRSAT" in text
+        assert "SICAK FIRSAT" in text
         assert "🔥 Fırsatı Yakala" in markup["inline_keyboard"][0][0]["text"]
 
 

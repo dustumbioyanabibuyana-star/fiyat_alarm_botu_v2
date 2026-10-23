@@ -225,7 +225,8 @@ class TelegramNotifier:
             else:
                 campaign_badge = f"🎁 <b>{html.escape(camp_str, quote=False)}</b>"
 
-        # 1. Header & Urgency Banner
+        # 1. Header & Urgency Banner (Only for Tier 3 Price Glitches or Tier 2 Hot Deals; no redundant "FİYAT DÜŞTÜ (%X İndirim)" or "Tarihi En Düşük Fiyat")
+        header_lines = []
         if tier == 3:
             header_lines = [
                 "🚨🚨🚨 <b>[FİYAT HATASI / GLITCH]</b> 🚨🚨🚨",
@@ -235,64 +236,45 @@ class TelegramNotifier:
                 header_lines.append("⚠️ <b>%50+ DEV İNDİRİM: FİYAT HATASI İHTİMALİ YÜKSEK!</b>")
         elif tier == 2:
             if is_night_campaign:
-                header_lines = [
-                    f"🔥 <b>GECEYE ÖZEL SICAK FIRSAT! (%{discount_pct:.1f} İndirim)</b>"
-                ]
+                header_lines = ["🔥 <b>GECEYE ÖZEL SICAK FIRSAT!</b>"]
             else:
-                header_lines = [
-                    f"🔥 <b>SICAK FIRSAT YAKALANDI! (%{discount_pct:.1f} İndirim)</b>"
-                ]
-        else:
-            if is_night_campaign:
-                header_lines = [
-                    f"🌙 <b>GECEYE ÖZEL İNDİRİM (%{discount_pct:.1f})</b>"
-                ]
-            else:
-                header_lines = [
-                    f"📉 <b>FİYAT DÜŞTÜ (%{discount_pct:.1f} İndirim)</b>"
-                ]
+                header_lines = ["🔥 <b>SICAK FIRSAT!</b>"]
 
-        if is_lowest:
-            if tier == 3:
-                header_lines.append("💥 <b>TARİHİ EN DÜŞÜK FİYAT REKORU!</b>")
-            elif tier == 2:
-                header_lines.append("⭐ <b>Tarihi Dip Fiyat Rekoru!</b>")
-            else:
-                header_lines.append("⭐ <b>Tarihi En Düşük Fiyat</b>")
+        # Note: "Tarihi En Düşük Fiyat" and "FİYAT DÜŞTÜ (%X İndirim)" headers are omitted per user preference
 
         category_str = f" | {html.escape(info['category'], quote=False)}" if info["category"] else ""
         badge_str = f" • {campaign_badge}" if campaign_badge else ""
 
-        # 2. Price formatting & Action button by tier (Vertical "Seçenek 1: Açık ve Net" Layout)
+        # 2. Price formatting & Action button by tier
         if tier == 3:
             price_section = (
                 f"❌ <b>Eski Fiyat:</b> <s>{self.format_price(old_price)}</s>\n"
-                f"💥 <b>YENİ FİYAT:</b> <b>{self.format_price(new_price)}</b> (%{discount_pct:.1f} İndirim)\n"
-                f"💰 <b>NAKİT KAZANÇ:</b> <b>{self.format_price(saving_tl)}!</b>"
+                f"💥 <b>YENİ FİYAT:</b> <b>{self.format_price(new_price)}</b>\n"
+                f"💰 <b>NAKİT KAZANÇ:</b> <b>{self.format_price(saving_tl)}</b> (%{discount_pct:.1f}!)"
             )
             button_text = "⚡ KOŞ HEMEN AL / FİYAT HATASI ⚡"
         elif tier == 2:
             price_section = (
                 f"❌ <b>Eski Fiyat:</b> <s>{self.format_price(old_price)}</s>\n"
-                f"🔥 <b>Yeni Fiyat:</b> <b>{self.format_price(new_price)}</b> (%{discount_pct:.1f} İndirim)\n"
-                f"💰 <b>Net Kazanç:</b> <b>{self.format_price(saving_tl)}</b>"
+                f"🔥 <b>Yeni Fiyat:</b> <b>{self.format_price(new_price)}</b>\n"
+                f"💰 <b>Net Kazanç:</b> <b>{self.format_price(saving_tl)}</b> (%{discount_pct:.1f})"
             )
             button_text = "🔥 Fırsatı Yakala / Satın Al"
         else:
             price_section = (
                 f"❌ <b>Eski Fiyat:</b> <s>{self.format_price(old_price)}</s>\n"
-                f"💳 <b>Yeni Fiyat:</b> <b>{self.format_price(new_price)}</b> (%{discount_pct:.1f} İndirim)\n"
-                f"💰 <b>Tasarruf:</b> <b>{self.format_price(saving_tl)}</b>"
+                f"💳 <b>Yeni Fiyat:</b> <b>{self.format_price(new_price)}</b>\n"
+                f"💰 <b>Tasarruf:</b> <b>{self.format_price(saving_tl)}</b> (%{discount_pct:.1f})"
             )
             button_text = "🛍️ Ürünü İncele / Satın Al"
 
-        header_str = "\n".join(header_lines)
-        product_line = f'📦 <b>(%{discount_pct:.1f})</b> <a href="{url}"><b>{title_escaped}</b></a>'
+        header_prefix = ("\n".join(header_lines) + "\n\n") if header_lines else ""
+        product_line = f'📦 <a href="{url}"><b>{title_escaped}</b></a>'
         store_line = f"🏪 <b>{store}</b>{category_str}{badge_str}"
 
-        # Clean, modern mobile card layout without wrapping divider artifacts
+        # Clean, modern mobile card layout
         message = (
-            f"{header_str}\n\n"
+            f"{header_prefix}"
             f"{product_line}\n"
             f"{store_line}\n\n"
             f"{price_section}"
