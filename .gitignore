@@ -1,26 +1,17 @@
-# Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[cod]
-*$py.class
-
-# Testing and coverage
+*.pyc
+*.pyo
+*.pyd
 .pytest_cache/
 .coverage
 htmlcov/
-.gemini/
-
-# Logs and runtime status
 *.log
 bot.log
 durum.txt
-
-# Local databases
 *.db
 *.db-shm
 *.db-wal
-fiyat_alarm_botu/*.db
-fiyat_alarm_botu/*.db-shm
-fiyat_alarm_botu/*.db-wal
-
-# Sensitive configuration with real credentials
+price_tracker.db
 config.yaml
+.venv/
+.gemini/

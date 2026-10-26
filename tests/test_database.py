@@ -464,5 +464,41 @@ def test_custom_targets_crud(temp_db):
     assert deleted is True
     assert len(temp_db.get_custom_targets()) == 0
 
+def test_delete_product_cascades_to_price_history(temp_db):
+    """Tests that deleting a product also deletes all linked price_history entries via ON DELETE CASCADE."""
+    url = "https://www.vatanbilgisayar.com/cascade-test.html"
+    prod, _, _ = temp_db.upsert_product(
+        url=url,
+        title="Cascade Test Product",
+        store="Vatan",
+        normal_price=10000.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=True
+    )
+    prod_id = prod["id"]
 
+    # Trigger a price drop so history has records
+    temp_db.upsert_product(
+        url=url,
+        title="Cascade Test Product",
+        store="Vatan",
+        normal_price=9000.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=True
+    )
+
+    history = temp_db.get_product_history(prod_id)
+    assert len(history) >= 2
+
+    # Delete product
+    assert temp_db.delete_product(prod_id) is True
+
+    # Check that product is gone
+    assert temp_db.get_product_by_url(url) is None
+
+    # Check that price_history is also cascade deleted
+    history_after = temp_db.get_product_history(prod_id)
+    assert len(history_after) == 0
 

@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from fiyat_alarm_botu.database import Database
-from fiyat_alarm_botu.main import PriceTrackerEngine, parse_args
+from fiyat_alarm_botu.main import PriceTrackerEngine, parse_args, ConsoleDashboard
 from fiyat_alarm_botu.scrapers.base import ParsedProduct
 
 
@@ -303,8 +303,153 @@ class TestSubsequentCycleNotifications:
             saved = engine.db.get_product_by_url(url)
             assert saved["current_price"] == 15950.0
 
-    def test_price_drop_triggers_when_only_tl_threshold_met(self, temp_config_file, temp_db):
-        """Tests that when price drop >= min_discount_tl even if % < min_discount_percent, notification triggers."""
+    def test_price_drop_aborted_when_live_product_page_shows_higher_price(self, temp_config_file, temp_db):
+        """
+        Anti-Phantom Drop Gate:
+        Category card claims price dropped (110.819 -> 101.499 TL),
+        but live product detail page is still at 110.819 TL (or higher).
+        The bot must detect the stale/fake drop, abort notification, and keep DB updated to live price.
+        """
+        url = "https://www.incehesap.com/apex-quantum-oem-paket-fiyati-76200/"
+        temp_db.upsert_product(
+            url=url,
+            title="Apex Quantum",
+            store="İncehesap",
+            normal_price=110819.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="Hazır Sistem",
+        )
+
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.categories = []
+
+        # Category card says 101.499 TL (looks like 9.320 TL drop)
+        stale_card = ParsedProduct(
+            url=url,
+            title="Apex Quantum",
+            normal_price=101499.0,
+            is_in_stock=True,
+        )
+
+        # But live product page says 110.819 TL!
+        live_page = ParsedProduct(
+            url=url,
+            title="Apex Quantum",
+            normal_price=110819.0,
+            is_in_stock=True,
+        )
+
+        stats = {"scanned_categories": 0, "scanned_products": 0, "price_drops": 0, "new_products": 0, "restocks": 0, "errors": 0}
+
+        with patch.object(engine.incehesap_scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.incehesap_scraper, "parse_product_page", return_value=live_page), \
+             patch.object(engine.notifier, "send_price_drop") as mock_send_drop:
+
+            engine._process_product(stale_card, category="Hazır Sistem", stats=stats)
+
+            # Notification must NOT be sent
+            mock_send_drop.assert_not_called()
+            assert stats["price_drops"] == 0
+            # Database must reflect live product page price
+            saved = engine.db.get_product_by_url(url)
+            assert saved["current_price"] == 110819.0
+
+    def test_price_drop_aborted_when_live_product_page_is_out_of_stock(self, temp_config_file, temp_db):
+        """
+        Anti-Ghost Stock Gate:
+        Category card claims price dropped and in stock,
+        but live product detail page is actually out of stock (Tükendi).
+        The bot must detect the out-of-stock condition, abort notification, and mark DB as out of stock.
+        """
+        url = "https://www.incehesap.com/apex-quantum-oem-paket-fiyati-76200/"
+        temp_db.upsert_product(
+            url=url,
+            title="Apex Quantum",
+            store="İncehesap",
+            normal_price=110819.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="Hazır Sistem",
+        )
+
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.categories = []
+
+        # Category card says 99.499 TL and in-stock
+        stale_card = ParsedProduct(
+            url=url,
+            title="Apex Quantum",
+            normal_price=99499.0,
+            is_in_stock=True,
+        )
+
+        # But live product page says OUT OF STOCK!
+        live_oos_page = ParsedProduct(
+            url=url,
+            title="Apex Quantum",
+            normal_price=99499.0,
+            is_in_stock=False,
+        )
+
+        stats = {"scanned_categories": 0, "scanned_products": 0, "price_drops": 0, "new_products": 0, "restocks": 0, "errors": 0}
+
+        with patch.object(engine.incehesap_scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.incehesap_scraper, "parse_product_page", return_value=live_oos_page), \
+             patch.object(engine.notifier, "send_price_drop") as mock_send_drop:
+
+            engine._process_product(stale_card, category="Hazır Sistem", stats=stats)
+
+            # Notification must NOT be sent
+            mock_send_drop.assert_not_called()
+            assert stats["price_drops"] == 0
+            # Database must reflect out-of-stock status
+            saved = engine.db.get_product_by_url(url)
+            assert saved["is_in_stock"] == 0
+
+    def test_cycle_deduplication_prevents_duplicate_processing_in_same_cycle(self, temp_config_file, temp_db):
+        """
+        Cycle Deduplication Invariant:
+        If a product is already processed in the current scan cycle, a second sighting
+        of the same URL in the same cycle (e.g. from duplicate category page or carousel)
+        must be completely ignored to prevent within-cycle price flip-flop.
+        """
+        url = "https://www.incehesap.com/apex-quantum-oem-paket-fiyati-76200/"
+        temp_db.upsert_product(
+            url=url,
+            title="Apex Quantum",
+            store="İncehesap",
+            normal_price=110819.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="Hazır Sistem",
+        )
+
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        stats = {"scanned_categories": 0, "scanned_products": 0, "price_drops": 0, "new_products": 0, "restocks": 0, "errors": 0}
+
+        first_prod = ParsedProduct(url=url, title="Apex Quantum", normal_price=110819.0, is_in_stock=True)
+        second_prod = ParsedProduct(url=url, title="Apex Quantum", normal_price=101499.0, is_in_stock=True)
+
+        with patch.object(engine.notifier, "send_price_drop") as mock_send_drop:
+            # First sighting in cycle
+            engine._process_product(first_prod, category="Hazır Sistem", stats=stats)
+            # Second sighting in same cycle
+            engine._process_product(second_prod, category="Hazır Sistem", stats=stats)
+
+            # Must not trigger price drop on second sighting in same cycle
+            mock_send_drop.assert_not_called()
+            saved = engine.db.get_product_by_url(url)
+            assert saved["current_price"] == 110819.0
+
+    def test_high_ticket_low_percentage_drop_is_filtered_as_noise(self, temp_config_file, temp_db):
+        """Tests that low-percentage drops on expensive high-ticket items (>= 30k TL) are filtered as noise."""
         url = "https://www.vatanbilgisayar.com/laptop-pro.html"
         temp_db.upsert_product(
             url=url,
@@ -322,8 +467,98 @@ class TestSubsequentCycleNotifications:
         engine.min_discount_percent = 5.0
         engine.categories = []
 
-        # Drop: 100,000 -> 98,500 (1,500 TL drop >= 1000 TL, but 1.5% < 5%) -> OR logic must trigger
+        # Drop: 100,000 -> 98,500 (1,500 TL drop, but only 1.5% < 5%) -> High-ticket anti-noise filter blocks it
         dropped = ParsedProduct(url=url, title="Pahalı Laptop", normal_price=98500.0, is_in_stock=True)
+
+        with patch.object(engine.scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.scraper, "parse_product_page", return_value=dropped), \
+             patch.object(engine.notifier, "send_price_drop", return_value=True) as mock_send_drop, \
+             patch("time.sleep"):
+
+            stats = engine.run_cycle()
+            mock_send_drop.assert_not_called()
+            assert stats["price_drops"] == 0
+
+    def test_accessory_cable_does_not_pollute_db_or_trigger_target_alert(self, temp_config_file, temp_db):
+        """Tests that accessories like 12VHPWR cables are rejected from GPU category and target alerts."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        engine.categories = []
+
+        cable_url = "https://www.amazon.com.tr/dp/B0F9XWVYD7"
+        cable = ParsedProduct(
+            url=cable_url,
+            title="AsiaHorse Hydrus 12VHPWR Modüler Kablo 12+4 Pin RTX 4090/4080/5080/5070",
+            normal_price=1599.0,
+            is_in_stock=True,
+        )
+
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(cable, category="Ekran Kartı", stats=stats)
+
+            mock_send_target.assert_not_called()
+            # Cable should NOT be saved in DB
+            saved = temp_db.get_product_by_url(cable_url)
+            assert saved is None
+
+    def test_target_alert_respects_min_price_floor(self, temp_config_file, temp_db):
+        """Tests that min_price prevents sub-floor anomaly hits."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        gpu_cheap = ParsedProduct(
+            url="https://www.amazon.com.tr/dp/B0TESTCHEAP",
+            title="GeForce RTX 5080 16GB Ekran Kartı",
+            normal_price=1500.0,  # Below min_price floor (25,000 TL)
+            is_in_stock=True,
+        )
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(gpu_cheap, category="Ekran Kartı", stats=stats)
+            mock_send_target.assert_not_called()
+
+    def test_genuine_gpu_triggers_target_alert(self, temp_config_file, temp_db):
+        """Tests that a genuine RTX 5080 within [min_price, max_price] triggers target alert."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        real_gpu = ParsedProduct(
+            url="https://www.amazon.com.tr/dp/B0REAL5080",
+            title="PNY GeForce RTX 5080 16GB GDDR7 Gaming Ekran Kartı",
+            normal_price=89000.0,
+            is_in_stock=True,
+        )
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(real_gpu, category="Ekran Kartı", stats=stats)
+            mock_send_target.assert_called_once()
+
+    def test_high_ticket_qualified_drop_triggers_notification(self, temp_config_file, temp_db):
+        """Tests that genuine discounts on expensive items (>= 5% and >= 1500 TL) trigger notifications."""
+        url = "https://www.vatanbilgisayar.com/laptop-pro.html"
+        temp_db.upsert_product(
+            url=url,
+            title="Pahalı Laptop",
+            store="Vatan Bilgisayar",
+            normal_price=100000.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="Laptop",
+        )
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.min_discount_tl = 1000.0
+        engine.min_discount_percent = 5.0
+        engine.categories = []
+
+        # Drop: 100,000 -> 94,000 (6,000 TL drop, 6.0% >= 5% and 6,000 >= 1500 TL) -> Triggers!
+        dropped = ParsedProduct(url=url, title="Pahalı Laptop", normal_price=94000.0, is_in_stock=True)
 
         with patch.object(engine.scraper, "fetch_html", return_value="<html>mock</html>"), \
              patch.object(engine.scraper, "parse_product_page", return_value=dropped), \
@@ -506,6 +741,7 @@ class TestResilienceAndScheduler:
             return {"scanned_categories": 1, "scanned_products": 0, "price_drops": 0, "new_products": 0, "restocks": 0, "errors": 0}
 
         with patch.object(engine, "run_cycle", side_effect=fake_run_cycle), \
+             patch.object(engine.notifier, "send_startup_alert"), \
              patch("time.sleep") as mock_sleep:
 
             engine.run_forever(max_cycles=3)
@@ -760,5 +996,275 @@ class TestHybridPeerAndTargetAlerts:
         # Ensure there is variation
         assert len(set(results)) > 1
 
+    def test_itopya_store_routing_and_label(self, temp_config_file, temp_db):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        itopya_url = "https://www.itopya.com/oem-paketler"
+        assert engine.get_store_label(itopya_url) == "İtopya"
+
+        parsed = ParsedProduct(
+            url="https://www.itopya.com/test-oem_h123",
+            title="Test Itopya PC",
+            normal_price=50000.0,
+            is_in_stock=True
+        )
+        stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+        engine._process_product(parsed, category="OEM", stats=stats)
+
+        saved = temp_db.get_product_by_url("https://www.itopya.com/test-oem_h123")
+        assert saved is not None
+        assert saved["store"] == "İtopya"
+
+    def test_vip_7800x3d_triggers_on_minimal_price_drop(self, temp_config_file, temp_db):
+        """Tests that 7800X3D bypasses standard noise thresholds and triggers on any real price drop."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.priority_keywords = ["7800x3d", "9800x3d"]
+        engine.categories = []
+
+        url = "https://www.itopya.com/amd-ryzen-7-7800x3d-islemci_u23500"
+        temp_db.upsert_product(
+            url=url,
+            title="AMD Ryzen 7 7800X3D 4.2GHz 96MB AM5 İşlemci",
+            store="İtopya",
+            normal_price=19500.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="İşlemci",
+        )
+
+        # Drop: 19,500 -> 19,350 TL (150 TL drop, 0.77% < 5.0%) -> VIP Fast-Track MUST trigger!
+        dropped = ParsedProduct(
+            url=url,
+            title="AMD Ryzen 7 7800X3D 4.2GHz 96MB AM5 İşlemci",
+            normal_price=19350.0,
+            is_in_stock=True,
+        )
+
+        with patch.object(engine.scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.scraper, "parse_product_page", return_value=dropped), \
+             patch.object(engine.notifier, "send_price_drop", return_value=True) as mock_send_drop, \
+             patch("time.sleep"):
+
+            stats = engine.run_cycle()
+            mock_send_drop.assert_called_once()
+            call_kwargs = mock_send_drop.call_args[1]
+            assert call_kwargs["is_vip"] is True
+            assert stats["price_drops"] == 1
+
+    def test_vip_9800x3d_triggers_on_minimal_price_drop(self, temp_config_file, temp_db):
+        """Tests that 9800X3D bypasses standard noise thresholds and triggers on any real price drop."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.priority_keywords = ["7800x3d", "9800x3d"]
+        engine.categories = []
+
+        url = "https://www.itopya.com/amd-ryzen-7-9800x3d-islemci_u26500"
+        temp_db.upsert_product(
+            url=url,
+            title="AMD Ryzen 7 9800X3D 5.2GHz AM5 İşlemci",
+            store="İtopya",
+            normal_price=24000.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="İşlemci",
+        )
+
+        # Drop: 24,000 -> 23,800 TL (200 TL drop, 0.83% < 5.0%) -> VIP Fast-Track MUST trigger!
+        dropped = ParsedProduct(
+            url=url,
+            title="AMD Ryzen 7 9800X3D 5.2GHz AM5 İşlemci",
+            normal_price=23800.0,
+            is_in_stock=True,
+        )
+
+        with patch.object(engine.scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.scraper, "parse_product_page", return_value=dropped), \
+             patch.object(engine.notifier, "send_price_drop", return_value=True) as mock_send_drop, \
+             patch("time.sleep"):
+
+            stats = engine.run_cycle()
+            mock_send_drop.assert_called_once()
+            call_kwargs = mock_send_drop.call_args[1]
+            assert call_kwargs["is_vip"] is True
+            assert stats["price_drops"] == 1
+
+    def test_non_vip_with_minimal_drop_is_filtered_as_noise(self, temp_config_file, temp_db):
+        """Tests that standard (non-VIP) products with sub-threshold drops are filtered out."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.priority_keywords = ["7800x3d", "9800x3d"]
+        engine.categories = []
+
+        url = "https://www.itopya.com/intel-core-i7-14700k_u23000"
+        temp_db.upsert_product(
+            url=url,
+            title="Intel Core i7 14700K 5.6GHz İşlemci",
+            store="İtopya",
+            normal_price=18000.0,
+            campaign_price=None,
+            campaign_name=None,
+            is_in_stock=True,
+            category="İşlemci",
+        )
+
+        # Drop: 18,000 -> 17,850 TL (150 TL drop, 0.83% < 5.0%) -> Non-VIP must be silenced
+        dropped = ParsedProduct(
+            url=url,
+            title="Intel Core i7 14700K 5.6GHz İşlemci",
+            normal_price=17850.0,
+            is_in_stock=True,
+        )
+
+        with patch.object(engine.scraper, "fetch_html", return_value="<html>mock</html>"), \
+             patch.object(engine.scraper, "parse_product_page", return_value=dropped), \
+             patch.object(engine.notifier, "send_price_drop", return_value=True) as mock_send_drop, \
+             patch("time.sleep"):
+
+            stats = engine.run_cycle()
+            mock_send_drop.assert_not_called()
+            assert stats["price_drops"] == 0
+
+    def test_accessory_cable_does_not_pollute_db_or_trigger_target_alert(self, temp_config_file, temp_db):
+        """Tests that accessories like 12VHPWR cables are rejected from GPU category and target alerts."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        engine.categories = []
+
+        cable_url = "https://www.amazon.com.tr/dp/B0F9XWVYD7"
+        cable = ParsedProduct(
+            url=cable_url,
+            title="AsiaHorse Hydrus 12VHPWR Modüler Kablo 12+4 Pin RTX 4090/4080/5080/5070",
+            normal_price=1599.0,
+            is_in_stock=True,
+        )
+
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(cable, category="Ekran Kartı", stats=stats)
+
+            mock_send_target.assert_not_called()
+            # Cable should NOT be saved in DB
+            saved = temp_db.get_product_by_url(cable_url)
+            assert saved is None
+
+    def test_target_alert_respects_min_price_floor(self, temp_config_file, temp_db):
+        """Tests that min_price prevents sub-floor anomaly hits."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        gpu_cheap = ParsedProduct(
+            url="https://www.amazon.com.tr/dp/B0TESTCHEAP",
+            title="GeForce RTX 5080 16GB Ekran Kartı",
+            normal_price=1500.0,  # Below min_price floor (25,000 TL)
+            is_in_stock=True,
+        )
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(gpu_cheap, category="Ekran Kartı", stats=stats)
+            mock_send_target.assert_not_called()
+
+    def test_genuine_gpu_triggers_target_alert(self, temp_config_file, temp_db):
+        """Tests that a genuine RTX 5080 within [min_price, max_price] triggers target alert."""
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.target_alerts = [
+            {"keyword": "5080", "min_price": 25000.0, "max_price": 95000.0, "label": "RTX 5080 Avı"}
+        ]
+        real_gpu = ParsedProduct(
+            url="https://www.amazon.com.tr/dp/B0REAL5080",
+            title="PNY GeForce RTX 5080 16GB GDDR7 Gaming Ekran Kartı",
+            normal_price=89000.0,
+            is_in_stock=True,
+        )
+        with patch.object(engine.notifier, "send_target_hit") as mock_send_target:
+            stats = {"scanned_products": 0, "new_products": 0, "price_drops": 0, "restocks": 0, "errors": 0}
+            engine._process_product(real_gpu, category="Ekran Kartı", stats=stats)
+            mock_send_target.assert_called_once()
 
 
+
+
+
+
+class TestPeriodicDiscovery:
+    """Tests the periodic discovery search mechanism for general category searches."""
+
+    def test_regular_category_always_due(self, temp_config_file, temp_db):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        reg_item = {"url": "https://www.vatanbilgisayar.com/ekran-karti", "category": "Ekran Kartı"}
+        for cycle in range(1, 10):
+            engine.current_cycle = cycle
+            assert engine.is_target_due(reg_item) is True
+
+    def test_discovery_category_cycle_cadence(self, temp_config_file, temp_db):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        engine.discovery_cycle_interval = 4
+        disc_item = {"url": "https://www.amazon.com.tr/s?k=rtx+5090", "category": "Ekran Kartı", "discovery": True}
+
+        # Cycle 1: Due
+        engine.current_cycle = 1
+        assert engine.is_target_due(disc_item) is True
+
+        # Cycles 2, 3, 4: Skipped
+        engine.current_cycle = 2
+        assert engine.is_target_due(disc_item) is False
+        engine.current_cycle = 3
+        assert engine.is_target_due(disc_item) is False
+        engine.current_cycle = 4
+        assert engine.is_target_due(disc_item) is False
+
+        # Cycle 5: Due again
+        engine.current_cycle = 5
+        assert engine.is_target_due(disc_item) is True
+
+    def test_discovery_category_custom_interval(self, temp_config_file, temp_db):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = False
+        custom_disc = {"url": "https://www.amazon.com.tr/s?k=rtx+5080", "category": "Ekran Kartı", "discovery": True, "cycle_interval": 2}
+
+        engine.current_cycle = 1
+        assert engine.is_target_due(custom_disc) is True
+        engine.current_cycle = 2
+        assert engine.is_target_due(custom_disc) is False
+        engine.current_cycle = 3
+        assert engine.is_target_due(custom_disc) is True
+
+    def test_discovery_category_runs_on_baseline(self, temp_config_file, temp_db):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        engine.is_baseline_run = True
+        engine.current_cycle = 2
+        disc_item = {"url": "https://www.amazon.com.tr/s?k=rtx+5090", "category": "Ekran Kartı", "discovery": True}
+        assert engine.is_target_due(disc_item) is True
+
+    def test_file_watcher_init_and_detection(self, temp_config_file, temp_db, tmp_path):
+        engine = PriceTrackerEngine(config_path=temp_config_file, db=temp_db)
+        # Verify watcher initialized
+        assert hasattr(engine, '_watched_files')
+        assert len(engine._watched_files) > 0
+
+        # With no file changes, check_for_code_changes returns None
+        assert engine.check_for_code_changes() is None
+
+        # Simulate a file modification
+        test_file = tmp_path / 'dummy_script.py'
+        test_file.write_text('# initial content', encoding='utf-8')
+        engine._watched_files[str(test_file.resolve())] = test_file.stat().st_mtime - 5.0
+
+        # Now check_for_code_changes should detect the change
+        changed = engine.check_for_code_changes()
+        assert changed == 'dummy_script.py'
+
+    def test_countdown_hot_reload_exit(self):
+        from unittest.mock import MagicMock
+        dashboard = ConsoleDashboard()
+        dashboard.is_interactive = True
+        mock_checker = MagicMock(side_effect=[None, 'main.py'])
+
+        with pytest.raises(SystemExit) as exc_info:
+            dashboard.countdown(seconds=5, check_reload_fn=mock_checker)
+        assert exc_info.value.code == 42

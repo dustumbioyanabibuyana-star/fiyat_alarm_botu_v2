@@ -226,7 +226,15 @@ class TestEndToEndIntegration:
             # =========================================================================
             # CYCLE 2: NIGHT CAMPAIGN PRICE DROP (MSI RTX 5060: 65.472 TL -> 62.198 TL)
             # =========================================================================
-            with patch.object(scraper, "fetch_html", return_value=c2_html):
+            def mock_fetch_c2(url, *args, **kwargs):
+                if "msi-rtx-5060" in url:
+                    return '''<div class="product-detail">
+                        <h1 class="product-list__product-name">INTEL I5 14600KF - RTX 5060 - H610M</h1>
+                        <span class="product-list__price">62.198 TL</span>
+                    </div>'''
+                return c2_html
+
+            with patch.object(scraper, "fetch_html", side_effect=mock_fetch_c2):
                 stats_c2 = engine.run_cycle()
 
             assert stats_c2["scanned_categories"] == 1

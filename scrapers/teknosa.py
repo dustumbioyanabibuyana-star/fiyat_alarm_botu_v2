@@ -1,3 +1,4 @@
+import threading
 """
 Teknosa Scraper Module.
 Parses category pages and single product pages from teknosa.com.
@@ -27,7 +28,19 @@ class TeknosaScraper(BaseScraper):
 
     def __init__(self, session=None) -> None:
         super().__init__()
-        self.cffi_session = cffi_requests.Session(impersonate="chrome124")
+        self._local = threading.local()
+
+    @property
+    def cffi_session(self):
+        if not hasattr(self._local, "session") or self._local.session is None:
+            self._local.session = cffi_requests.Session(impersonate="chrome124")
+        return self._local.session
+
+    @cffi_session.setter
+    def cffi_session(self, val):
+        if not hasattr(self, "_local"):
+            self._local = threading.local()
+        self._local.session = val
 
     def fetch_html(self, url: str, headers: Optional[dict] = None) -> str:
         """Fetches raw HTML from Teknosa using curl_cffi to bypass Cloudflare Turnstile with automatic retry and requests fallback."""

@@ -102,6 +102,101 @@ def test_fake_discount_detection_flagged(temp_db):
     assert analysis["is_fake"] is True
     assert "şişirilmiş" in analysis["verdict"].lower() or "sahte" in analysis["verdict"].lower() or "suni" in analysis["verdict"].lower()
     assert analysis["median_price"] == 10000.0
+    assert "compact_badge" in analysis
+    assert "SAHTE İNDİRİM" in analysis["compact_badge"]
+    assert "Normalden pahalı" in analysis["compact_badge"]
+
+
+def test_compact_badge_all_time_lowest(temp_db):
+    """Tests compact badge generation for an all-time record lowest price."""
+    prod, _, _ = temp_db.upsert_product(
+        url="https://www.vatanbilgisayar.com/atl-deal.html",
+        title="Tarihi Dip Ürün",
+        store="Vatan",
+        normal_price=10000.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=True,
+    )
+    temp_db.record_history(prod["id"], 10000.0, "Normal", "2026-10-01 10:00:00")
+    temp_db.record_history(prod["id"], 9500.0, "Normal", "2026-10-05 10:00:00")
+
+    analysis = analyze_discount(
+        db=temp_db,
+        product_id=prod["id"],
+        new_price=8000.0,
+        claimed_old_price=9500.0,
+    )
+
+    assert analysis["is_fake"] is False
+    assert "compact_badge" in analysis
+    assert "REKOR DİP" in analysis["compact_badge"]
+    assert "Tüm zamanların en ucuzu" in analysis["compact_badge"]
+
+
+def test_compact_badge_window_lowest_with_date(temp_db):
+    """Tests compact badge when new price is the lowest in recent window (e.g. 30+ days)."""
+    prod, _, _ = temp_db.upsert_product(
+        url="https://www.vatanbilgisayar.com/window-deal.html",
+        title="Dönemsel Dip Ürün",
+        store="Vatan",
+        normal_price=12000.0,
+        campaign_price=None,
+        campaign_name=None,
+        is_in_stock=True,
+    )
+    # 50 days ago was 8.000 TL, then climbed to 12.000 TL, now drops to 8.500 TL
+    temp_db.record_history(prod["id"], 8000.0, "Eski Dip", "2026-09-01 10:00:00")
+    temp_db.record_history(prod["id"], 12000.0, "Pahalı", "2026-10-01 10:00:00")
+    temp_db.record_history(prod["id"], 11500.0, "Normal", "2026-10-10 10:00:00")
+
+    analysis = analyze_discount(
+        db=temp_db,
+        product_id=prod["id"],
+        new_price=8500.0,
+        claimed_old_price=11500.0,
+    )
+
+    assert analysis["is_fake"] is False
+    assert "compact_badge" in analysis
+    assert "günün en ucuzu" in analysis["compact_badge"] or "bu fiyattaydı" in analysis["compact_badge"] or "REKOR DİP" in analysis["compact_badge"]
+
+
+def test_notifier_renders_compact_badge():
+    """Verifies TelegramNotifier uses compact_badge single-line format when present."""
+    notifier = TelegramNotifier(
+        bot_token="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+        chat_id="987654321",
+    )
+    sample_prod = {
+        "id": 1,
+        "url": "https://www.vatanbilgisayar.com/test-prod.html",
+        "title": "ASUS RTX 5080",
+        "store": "Vatan",
+        "category": "Ekran Kartı",
+        "is_in_stock": 1,
+    }
+
+    fake_analysis = {
+        "is_fake": True,
+        "median_price": 54000.0,
+        "compact_badge": "⚠️ <b>SAHTE İNDİRİM:</b> Normalden pahalı (+4.500 TL) | Gerçek dip: 52.800 TL (11 Eki)",
+    }
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    with patch.object(notifier.session, "post", return_value=mock_resp) as mock_post:
+        notifier.send_price_drop(
+            product=sample_prod,
+            old_price=64000.0,
+            new_price=58500.0,
+            fake_analysis=fake_analysis,
+        )
+        payload = mock_post.call_args[1]["json"]
+        text = payload["text"]
+        assert "⚠️ <b>SAHTE İNDİRİM:</b> Normalden pahalı (+4.500 TL) | Gerçek dip: 52.800 TL (11 Eki)" in text
+        # Make sure the old lengthy explanation is NOT in the text
+        assert "Fiyat son günlerde şişirilip indirilmiş olabilir" not in text
 
 
 def test_real_discount_confirmed(temp_db):

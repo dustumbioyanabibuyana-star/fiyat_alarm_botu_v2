@@ -1,3 +1,4 @@
+import threading
 """
 İncehesap Scraper Module for Fiyat Alarm Botu v2.
 Handles category and single product parsing from incehesap.com.
@@ -34,7 +35,19 @@ class IncehesapScraper(BaseScraper):
 
     def __init__(self, session=None) -> None:
         super().__init__(session=session)
-        self.cffi_session = cffi_requests.Session(impersonate="chrome124")
+        self._local = threading.local()
+
+    @property
+    def cffi_session(self):
+        if not hasattr(self._local, "session") or self._local.session is None:
+            self._local.session = cffi_requests.Session(impersonate="chrome124")
+        return self._local.session
+
+    @cffi_session.setter
+    def cffi_session(self, val):
+        if not hasattr(self, "_local"):
+            self._local = threading.local()
+        self._local.session = val
 
     def fetch_html(self, url: str, headers: Optional[dict] = None) -> str:
         """Fetches raw HTML from İncehesap using curl_cffi with Chrome TLS impersonation."""
@@ -52,7 +65,7 @@ class IncehesapScraper(BaseScraper):
             resp.raise_for_status()
             return resp.text
 
-        profiles = ["chrome124", "safari17_0", "edge124", "chrome120"]
+        profiles = ["chrome124", "chrome120", "safari17_0"]
         last_err = None
         for attempt in range(1, 4):
             try:

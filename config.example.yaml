@@ -5,9 +5,19 @@ telegram:
   bot_token: "YOUR_TELEGRAM_BOT_TOKEN_HERE" # Telegram @BotFather'dan alınan bot token'ı
   chat_id: "YOUR_TELEGRAM_CHAT_ID_HERE"   # Bildirimlerin gönderileceği Telegram sohbet ID'si
 
+discord:
+  webhook_url: "" # Discord Webhook URL
+  enabled: false  # Discord bildirimleri
+
+web_dashboard:
+  enabled: false  # Yerel FastAPI web paneli (127.0.0.1:8080)
+  host: "127.0.0.1"
+  port: 8080
+
 settings:
-  interval_seconds: 180       # Döngüler arası temel bekleme süresi (saniye, 3 dakika)
-  interval_jitter_range: 30   # Dinamik bekleme sapması: ±30 saniye rastgele varyasyon (Döngüler 150-210 sn arası rastgele bekler, bot algılanmasını sıfırlar)
+  interval_seconds: 75       # Döngüler arası temel bekleme süresi (75 saniye)
+  interval_jitter_range: 15   # Dinamik bekleme sapması: ±15 saniye (Döngüler 60-90 sn arası rastgele bekler, bot algılanmasını sıfırlar)
+  discovery_cycle_interval: 4   # Genel arama ve keşif sorgularının periyodu (4 döngüde bir yeni ürün arar)
   min_discount_tl: 1000       # Minimum bildirim tetikleme indirim tutarı (TL - Öneri B)
   min_discount_percent: 5.0   # Minimum bildirim tetikleme indirim oranı (% - Öneri B)
   notify_on_new_product: false # Yeni eklenen normal fiyatlı ürünlerde Telegram bildirimi gönderme (sessizce taban fiyat kaydet)
@@ -19,17 +29,29 @@ settings:
 # Bu anahtar kelimeler ve tavan fiyatlar eşleştiğinde, ürün ister yeni eklensin ister eski olsun ANINDA bildirim gider!
 target_alerts:
   - keyword: "5090"
+    min_price: 0
     max_price: 250000
     label: "RTX 5090 Avı"
   - keyword: "5080"
+    min_price: 0
     max_price: 95000
     label: "RTX 5080 Avı"
   - keyword: "5070"
+    min_price: 0
     max_price: 45000
     label: "RTX 5070 Avı"
+  - keyword: "5060"
+    min_price: 0
+    max_price: 25000
+    label: "RTX 5060 / 5060 Ti Avı"
   - keyword: "7800x3d"
-    max_price: 13500
+    min_price: 0
+    max_price: 15750
     label: "7800X3D Avı"
+  - keyword: "9800x3d"
+    min_price: 0
+    max_price: 22000
+    label: "9800X3D Avı"
 
 # Kategori / Sayfalama Linkleri
 categories:
@@ -122,11 +144,11 @@ categories:
     category: "Oyuncu Monitörü"
 
   # Amazon Türkiye - Oyuncu Monitörleri
-  - url: "https://www.amazon.com.tr/s?i=computers&rh=n%3A12601904031%2Cp_72%3A13136589031%2Cp_6%3AA1UNQM1SR2CHM%2Cp_n_g-101017292215111%3A213947426031%257C213947436031%257C213947457031%257C213947459031&s=popularity-rank&dc&content-id=amzn1.sym.63f709fb-a024-4e2b-8277-a490f3b70886&rnid=213947424031&ref=sr_nr_p_n_g-101017292215111_7&ds=v1%3AO3Ub7Mj1RckzQEUncvC4DGzH%2F2eom5WPnIOhPN3F5cM"
+  - url: "https://www.amazon.com.tr/s?k=oyuncu+monit%C3%B6r%C3%BC"
     category: "Oyuncu Monitörü"
-  - url: "https://www.amazon.com.tr/s?i=computers&rh=n%3A12601904031%2Cp_72%3A13136589031%2Cp_6%3AA1UNQM1SR2CHM%2Cp_n_g-101017292215111%3A213947426031%257C213947436031%257C213947457031%257C213947459031&s=popularity-rank&dc&page=2&xpid=17Q-oE1xDSefn&content-id=amzn1.sym.63f709fb-a024-4e2b-8277-a490f3b70886&rnid=213947424031&ref=sr_pg_2"
+  - url: "https://www.amazon.com.tr/s?k=oyuncu+monit%C3%B6r%C3%BC&page=2"
     category: "Oyuncu Monitörü"
-  - url: "https://www.amazon.com.tr/s?i=computers&rh=n%3A12601904031%2Cp_72%3A13136589031%2Cp_6%3AA1UNQM1SR2CHM%2Cp_n_g-101017292215111%3A213947426031%257C213947436031%257C213947457031%257C213947459031&s=popularity-rank&dc&page=3&content-id=amzn1.sym.63f709fb-a024-4e2b-8277-a490f3b70886&rnid=213947424031&xpid=17Q-oE1xDSefn&ref=sr_pg_3"
+  - url: "https://www.amazon.com.tr/s?k=oyuncu+monit%C3%B6r%C3%BC&page=3"
     category: "Oyuncu Monitörü"
 
   # Vatan Bilgisayar - Televizyon
@@ -152,6 +174,26 @@ categories:
     category: "Apple Notebook"
   - url: "https://www.vatanbilgisayar.com/apple/notebook/?page=2"
     category: "Apple Notebook"
+
+  # İncehesap - Oyuncu Monitörleri (Sayfa 1-9)
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-2/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-3/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-4/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-5/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-6/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-7/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-8/"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-9/"
+    category: "Oyuncu Monitörü"
 
   # İncehesap - Ekran Kartları
   - url: "https://www.incehesap.com/ekran-karti-fiyatlari/ozellik-96420,96566,96569,96572,99594,99801/"
@@ -215,72 +257,107 @@ categories:
   - url: "https://www.incehesap.com/gaming-oem-paket-fiyatlari/sayfa-23/"
     category: "Hazır Sistem"
 
-  # İncehesap - OEM Hazır Sistem Paketleri (Sayfa 1-23)
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-2/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-3/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-4/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-5/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-6/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-7/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-8/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-9/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-10/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-11/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-12/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-13/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-14/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-15/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-16/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-17/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-18/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-19/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-20/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-21/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-22/"
-    category: "Hazır Sistem"
-  - url: "https://www.incehesap.com/oem-paket-fiyatlari/sayfa-23/"
-    category: "Hazır Sistem"
 
-  # İncehesap - Oyuncu Monitörleri (Sayfa 1-9)
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/"
+  # ---------------------------------------------------------------------------
+  # HEPSIBURADA - EKRAN KARTLARI (NVIDIA RTX 50 SERISI - 5 SAYFA)
+  # ---------------------------------------------------------------------------
+  - url: "https://www.hepsiburada.com/ekran-kartlari-c-204?filtreler=grafikislemcisi:Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070%E2%82%AC20TI,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205080,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060%E2%82%AC20Ti,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205090"
+    category: "Ekran Kartı"
+  - url: "https://www.hepsiburada.com/ekran-kartlari-c-204?filtreler=grafikislemcisi:Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070%E2%82%AC20TI,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205080,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060%E2%82%AC20Ti,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205090&sayfa=2"
+    category: "Ekran Kartı"
+  - url: "https://www.hepsiburada.com/ekran-kartlari-c-204?filtreler=grafikislemcisi:Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070%E2%82%AC20TI,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205080,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060%E2%82%AC20Ti,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205090&sayfa=3"
+    category: "Ekran Kartı"
+  - url: "https://www.hepsiburada.com/ekran-kartlari-c-204?filtreler=grafikislemcisi:Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070%E2%82%AC20TI,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205080,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060%E2%82%AC20Ti,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205090&sayfa=4"
+    category: "Ekran Kartı"
+  - url: "https://www.hepsiburada.com/ekran-kartlari-c-204?filtreler=grafikislemcisi:Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070%E2%82%AC20TI,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205070,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205080,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060%E2%82%AC20Ti,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205060,Nvidia%E2%82%AC20GeForce%E2%82%AC20RTX%E2%82%AC205090&sayfa=5"
+    category: "Ekran Kartı"
+
+  # ---------------------------------------------------------------------------
+  # HEPSIBURADA - OYUNCU MONITORLERI (OLED / IPS / 2K & 4K / HIZLI PANEL - 42 SAYFA)
+  # ---------------------------------------------------------------------------
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-2/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=2"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-3/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=3"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-4/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=4"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-5/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=5"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-6/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=6"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-7/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=7"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-8/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=8"
     category: "Oyuncu Monitörü"
-  - url: "https://www.incehesap.com/gaming-monitor-fiyatlari/ozellik-46287,46288,47574,48595,49568,54157/sayfa-9/"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=9"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=10"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=11"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=12"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=13"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=14"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=15"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=16"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=17"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=18"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=19"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=20"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=21"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=22"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=23"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=24"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=25"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=26"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=27"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=28"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=29"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=30"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=31"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=32"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=33"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=34"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=35"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=36"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=37"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=38"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=39"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=40"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=41"
+    category: "Oyuncu Monitörü"
+  - url: "https://www.hepsiburada.com/monitorler-c-57?filtreler=paneltipi:OLED,IPS,QD%E2%82%AC2dOLED,Rapid%E2%82%AC20IPS%E2%82%AC20%E2%82%AC2d%E2%82%AC20Mini%E2%82%AC20LED,Ultra%E2%82%AC20Rapid%E2%82%AC20IPS,AH%E2%82%AC20IPS,WLED,SS%E2%82%AC20IPS,Super%E2%82%AC20Speed%E2%82%AC20IPS,Rapid%E2%82%AC20IPS,Fast%E2%82%AC20IPS;tepkisuresi:1%E2%82%AC20ms,0%E2%82%AC2C03%E2%82%AC20ms,0%E2%82%AC2C5%E2%82%AC20ms,0%E2%82%AC2C3%E2%82%AC20ms,0%E2%82%AC2C1%E2%82%AC20ms,0%E2%82%AC2C2%E2%82%AC20ms;maksimumcozunurluk:3840%E2%82%AC20x%E2%82%AC202160,2560%E2%82%AC20x%E2%82%AC201440&sayfa=42"
     category: "Oyuncu Monitörü"
 
 # Doğrudan Ürün Linkleri (İşlemciler, Özel Monitörler, Özel Sistemler, Özel RAM'ler)

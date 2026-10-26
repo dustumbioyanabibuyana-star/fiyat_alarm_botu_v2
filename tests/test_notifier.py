@@ -30,7 +30,8 @@ def notifier(mock_session):
     return TelegramNotifier(
         bot_token="123456789:ABCdefGHIjklMNOpqrsTUVwxyz",
         chat_id="987654321",
-        session=mock_session
+        session=mock_session,
+        retry_delay=0.0,
     )
 
 
@@ -206,7 +207,7 @@ class TestSendPriceDrop:
         assert "(%8.0)" in text
         assert "9.200 TL" in text
         assert "10.000 TL" in text
-        assert "🛍️ Ürünü İncele / Satın Al" in markup["inline_keyboard"][0][0]["text"]
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
 
     def test_send_price_drop_tier2_hot_deal(self, notifier, mock_session, sample_product):
         # 20,000 -> 16,000 (4,000 TL drop, 20% -> Tier 2)
@@ -217,7 +218,7 @@ class TestSendPriceDrop:
         markup = payload["reply_markup"]
         assert "SICAK FIRSAT" in text
         assert "(%20.0)" in text
-        assert "🔥 Fırsatı Yakala" in markup["inline_keyboard"][0][0]["text"]
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
 
     def test_send_price_drop_tier3_critical_glitch(self, notifier, mock_session, sample_product):
         # 80,000 -> 44,000 (36,000 TL drop, 45% -> Genuine Tier 3 Glitch)
@@ -227,8 +228,8 @@ class TestSendPriceDrop:
         text = payload["text"]
         markup = payload["reply_markup"]
         assert "FİYAT HATASI" in text
-        assert "SANİYELER İÇİNDE BİTEBİLİR" in text
-        assert "KOŞ HEMEN AL" in markup["inline_keyboard"][0][0]["text"]
+        assert "YÜKSEK İNDİRİM ORANI TESPİT EDİLDİ" in text
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
 
     def test_night_campaign_does_not_trigger_false_glitch_alert(self, notifier, mock_session, sample_product):
         # User case: 86,999 -> 78,299 (8,700 TL drop, 10% with night campaign)
@@ -241,7 +242,7 @@ class TestSendPriceDrop:
         assert "FİYAT HATASI" not in text
         assert "🌙" in text
         assert "Gece'ye özel Sepette" in text
-        assert "🛍️ Ürünü İncele / Satın Al" in markup["inline_keyboard"][0][0]["text"]
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
 
     def test_night_campaign_tier2_hot_deal(self, notifier, mock_session, sample_product):
         # User case: 82,489 -> 70,115 (12,374 TL drop, 15% with night campaign)
@@ -253,7 +254,16 @@ class TestSendPriceDrop:
         markup = payload["reply_markup"]
         assert "FİYAT HATASI" not in text
         assert "SICAK FIRSAT" in text
-        assert "🔥 Fırsatı Yakala" in markup["inline_keyboard"][0][0]["text"]
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
+
+    def test_send_price_drop_vip_priority_badge(self, notifier, mock_session, sample_product):
+        sample_product["title"] = "AMD Ryzen 7 7800X3D Soket AM5 İşlemci"
+        success = notifier.send_price_drop(sample_product, old_price=16000.0, new_price=15850.0, is_vip=True)
+        assert success is True
+        payload = mock_session.post.call_args[1]["json"]
+        text = payload["text"]
+        assert "🎯 <b>[ÖNCELİKLİ TAKİP / VIP ÜRÜN]</b>" in text
+        assert "AMD Ryzen 7 7800X3D" in text
 
 
 class TestSendNewProduct:
@@ -309,6 +319,7 @@ class TestSendTestMessage:
         assert "FİYAT ALARM BOTU BAŞLATILDI" in text
         assert "630 Ürün" in text
         assert "3 dakika" in text
+        assert "İtopya" in text
 
 
 class TestSendTargetHit:
@@ -327,5 +338,5 @@ class TestSendTargetHit:
         assert "RYZEN 7800X3D AVI" in text
         assert "15.000 TL" in text
         assert "14.500 TL" in text
-        assert "KOŞ HEMEN AL" in markup["inline_keyboard"][0][0]["text"]
+        assert "Ürüne Git" in markup["inline_keyboard"][0][0]["text"]
 

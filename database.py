@@ -50,13 +50,45 @@ class Database:
                 os.makedirs(abs_dir, exist_ok=True)
 
     def _get_connection(self) -> sqlite3.Connection:
-        """Helper to get a SQLite connection with Row factory enabled."""
+        """Helper to get a SQLite connection with Row factory enabled, busy timeout, and foreign keys enforced."""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA busy_timeout = 30000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA synchronous = NORMAL;")
+        conn.execute("PRAGMA cache_size = -64000;")
+        conn.execute("PRAGMA temp_store = MEMORY;")
         return conn
 
+    def _recover_malformed_db(self) -> None:
+        """Backs up malformed database file and resets tables."""
+        if self.db_path == ":memory:" or not os.path.exists(self.db_path):
+            return
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        corrupted_backup = f"{self.db_path}.corrupted_{timestamp}"
+        try:
+            for ext in ["-wal", "-shm", "-journal"]:
+                wal_f = self.db_path + ext
+                if os.path.exists(wal_f):
+                    os.remove(wal_f)
+            os.rename(self.db_path, corrupted_backup)
+        except Exception:
+            pass
+
     def init_db(self) -> None:
-        """Initializes database tables and indexes if they do not exist."""
+        """Initializes database tables and indexes if they do not exist with automatic recovery."""
+        try:
+            self._do_init_db()
+        except sqlite3.DatabaseError as e:
+            if "malformed" in str(e).lower() and self.db_path != ":memory:":
+                self._recover_malformed_db()
+                self._do_init_db()
+            else:
+                raise
+
+    def _do_init_db(self) -> None:
+        """Internal worker to execute DDL migrations."""
         with self._get_connection() as conn:
             cursor = conn.cursor()
             if self.db_path != ":memory:":
@@ -75,7 +107,11 @@ class Database:
                     lowest_price REAL NOT NULL,
                     is_in_stock INTEGER NOT NULL DEFAULT 1,
                     first_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    last_checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    last_checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    is_muted INTEGER NOT NULL DEFAULT 0,
+                    seller TEXT DEFAULT '',
+                    coupon_discount REAL DEFAULT 0.0,
+                    coupon_description TEXT DEFAULT ''
                 );
             """)
 
@@ -99,6 +135,18 @@ class Database:
                     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+
+            # Non-destructive migration for is_muted column
+            cursor.execute("PRAGMA table_info(products);")
+            cols = [row[1] for row in cursor.fetchall()]
+            if "is_muted" not in cols:
+                cursor.execute("ALTER TABLE products ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0;")
+            if "seller" not in cols:
+                cursor.execute("ALTER TABLE products ADD COLUMN seller TEXT DEFAULT '';")
+            if "coupon_discount" not in cols:
+                cursor.execute("ALTER TABLE products ADD COLUMN coupon_discount REAL DEFAULT 0.0;")
+            if "coupon_description" not in cols:
+                cursor.execute("ALTER TABLE products ADD COLUMN coupon_description TEXT DEFAULT '';")
 
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_products_url ON products(url);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_product_id ON price_history(product_id);")
@@ -144,6 +192,14 @@ class Database:
             row = cursor.fetchone()
             return dict(row) if row else None
 
+    def update_last_checked(self, url: str) -> None:
+        """Updates last_checked_at timestamp for a product without modifying price or history."""
+        now_str = datetime.now().isoformat()
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE products SET last_checked_at = ? WHERE url = ?", (now_str, url))
+            conn.commit()
+
     def get_all_products(self) -> List[Dict[str, Any]]:
         """Returns all products in database."""
         with self._get_connection() as conn:
@@ -157,10 +213,13 @@ class Database:
         title: str,
         store: str,
         normal_price: float,
-        campaign_price: Optional[float],
-        campaign_name: Optional[str],
-        is_in_stock: bool,
-        category: str = ""
+        campaign_price: Optional[float] = None,
+        campaign_name: Optional[str] = None,
+        is_in_stock: bool = True,
+        category: str = "",
+        seller: Optional[str] = None,
+        coupon_discount: Optional[float] = None,
+        coupon_description: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], bool, bool]:
         """
         Inserts or updates product data.
@@ -169,11 +228,13 @@ class Database:
         Returns:
             Tuple[product_dict, is_new_product, is_price_drop]
         """
-        effective_price = (
+        base_price = (
             campaign_price
             if (campaign_price is not None and campaign_price > 0)
             else normal_price
         )
+        c_disc_val = float(coupon_discount) if (coupon_discount is not None and coupon_discount > 0) else 0.0
+        effective_price = max(0.0, base_price - c_disc_val) if base_price > 0 else 0.0
         now_str = datetime.now().isoformat()
         stock_int = 1 if is_in_stock else 0
 
@@ -191,14 +252,16 @@ class Database:
 
                 cursor.execute("""
                     INSERT INTO products (
-                        url, store, title, category,
+                        url, store, seller, title, category,
                         current_price, normal_price, campaign_price, campaign_name,
-                        lowest_price, is_in_stock, first_seen_at, last_checked_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        lowest_price, is_in_stock, first_seen_at, last_checked_at,
+                        coupon_discount, coupon_description
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    url, store, title, category,
+                    url, store, seller or "", title, category,
                     current_price, normal_price, campaign_price, campaign_name,
-                    lowest_price, stock_int, now_str, now_str
+                    lowest_price, stock_int, now_str, now_str,
+                    c_disc_val, coupon_description or ""
                 ))
                 product_id = cursor.lastrowid
 
@@ -213,9 +276,32 @@ class Database:
                 is_new_product = False
                 old_current_price = existing["current_price"]
                 old_lowest_price = existing["lowest_price"]
+                old_stock = existing["is_in_stock"]
                 product_id = existing["id"]
 
                 has_valid_price = bool(effective_price is not None and effective_price > 0)
+
+                # Ultra-fast path for completely unchanged products (99% of catalog in polling)
+                is_unchanged = (
+                    has_valid_price
+                    and old_current_price == effective_price
+                    and old_stock == stock_int
+                    and existing["normal_price"] == normal_price
+                    and existing["campaign_price"] == campaign_price
+                    and existing["campaign_name"] == campaign_name
+                    and (seller is None or existing["seller"] == seller)
+                    and (existing["coupon_discount"] or 0.0) == c_disc_val
+                )
+                if is_unchanged:
+                    cursor.execute(
+                        "UPDATE products SET last_checked_at = ? WHERE id = ?",
+                        (now_str, product_id)
+                    )
+                    conn.commit()
+                    updated_row = dict(existing)
+                    updated_row["last_checked_at"] = now_str
+                    return (updated_row, False, False)
+
                 if has_valid_price:
                     is_price_drop = bool(
                         old_current_price is not None
@@ -250,12 +336,18 @@ class Database:
                         campaign_name = ?,
                         lowest_price = ?,
                         is_in_stock = ?,
-                        last_checked_at = ?
+                        last_checked_at = ?,
+                        seller = CASE WHEN ? IS NOT NULL AND ? != '' THEN ? ELSE seller END,
+                        coupon_discount = ?,
+                        coupon_description = ?
                     WHERE id = ?
                 """, (
                     title, store, prod_category,
                     saved_current_price, normal_price, campaign_price, campaign_name,
-                    new_lowest_price, stock_int, now_str, product_id
+                    new_lowest_price, stock_int, now_str,
+                    seller, seller, seller,
+                    c_disc_val, coupon_description or "",
+                    product_id
                 ))
 
                 # Record history only if valid price changed
@@ -267,8 +359,26 @@ class Database:
 
             conn.commit()
 
-            cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
-            updated_row = dict(cursor.fetchone())
+            if existing is not None:
+                updated_row = dict(existing)
+                updated_row["title"] = title
+                updated_row["store"] = store
+                updated_row["category"] = prod_category
+                updated_row["current_price"] = saved_current_price
+                updated_row["normal_price"] = normal_price
+                updated_row["campaign_price"] = campaign_price
+                updated_row["campaign_name"] = campaign_name
+                updated_row["lowest_price"] = new_lowest_price
+                updated_row["is_in_stock"] = stock_int
+                updated_row["last_checked_at"] = now_str
+                if seller:
+                    updated_row["seller"] = seller
+                updated_row["coupon_discount"] = c_disc_val
+                updated_row["coupon_description"] = coupon_description or ""
+            else:
+                cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
+                row = cursor.fetchone()
+                updated_row = dict(row) if row else {}
 
         return (updated_row, is_new_product, is_price_drop)
 
@@ -390,3 +500,142 @@ class Database:
                 cursor.execute("DELETE FROM custom_targets WHERE url = ?", (str(url_or_id),))
             conn.commit()
             return cursor.rowcount > 0
+
+    def get_product_by_id(self, product_id: int) -> Optional[Dict[str, Any]]:
+        """Returns product record by its primary key ID."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def mute_product(self, product_id: int) -> None:
+        """Mutes a product so it stops sending price drop notifications."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE products SET is_muted = 1 WHERE id = ?", (product_id,))
+            conn.commit()
+
+    def unmute_product(self, product_id: int) -> None:
+        """Unmutes a product to resume price drop notifications."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE products SET is_muted = 0 WHERE id = ?", (product_id,))
+            conn.commit()
+
+    def get_top_discounts(self, limit: int = 10, hours: int = 24) -> List[Dict[str, Any]]:
+        """
+        Returns top discounted products ordered by absolute TL savings,
+        filtering for in-stock, unmuted products where current_price < normal_price.
+        """
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, url, store, title, category, current_price, normal_price,
+                       campaign_price, campaign_name,
+                       (normal_price - current_price) as saving,
+                       ROUND(((normal_price - current_price) / normal_price) * 100.0, 1) as discount_pct
+                FROM products
+                WHERE is_muted = 0
+                  AND is_in_stock = 1
+                  AND current_price > 0
+                  AND normal_price > current_price
+                ORDER BY saving DESC
+                LIMIT ?
+            """, (limit,))
+            return [dict(row) for row in cursor.fetchall()]
+
+    def find_cross_store_prices(self, title: str, current_store: str, category: str = "", limit: int = 3) -> List[Dict[str, Any]]:
+        """
+        Finds matching/identical products in other stores based on distinctive hardware keywords.
+        Returns list of dicts with keys: 'store', 'price', 'title', 'url'.
+        Prebuilt systems / OEM packages are strictly excluded from cross-store price comparison.
+        """
+        import re
+        cat_lower = (category or "").lower()
+        title_lower = title.lower()
+
+        # Prebuilt systems / OEM packages must NEVER be benchmarked against cross-store items
+        is_prebuilt = any(s in cat_lower for s in ["hazır sistem", "hazir sistem", "oem paket", "oyun bilgisayarı", "masaüstü"]) or any(s in title_lower for s in ["hazır sistem", "hazir sistem", "oem paket", "gaming pc", "masaüstü pc", "oem sistem"])
+        if is_prebuilt:
+            return []
+
+        tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9\-]+", title) if len(t) >= 3]
+        strong_tokens = [t for t in tokens if any(c.isdigit() for c in t) and len(t) >= 4]
+        if not strong_tokens:
+            strong_tokens = [t for t in tokens if len(t) >= 5][:2]
+
+        if not strong_tokens:
+            return []
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            query_conds = []
+            params: List[Any] = [current_store]
+            for token in strong_tokens[:2]:
+                query_conds.append("LOWER(title) LIKE ?")
+                params.append(f"%{token}%")
+
+            # Exclude prebuilt OEM systems from matching standalone components
+            for junk in ["hazır sistem", "hazir sistem", "oem paket", "gaming pc", "masaüstü"]:
+                query_conds.append("LOWER(title) NOT LIKE ?")
+                params.append(f"%{junk}%")
+
+            if category:
+                query_conds.append("(category = '' OR category = ?)")
+                params.append(category)
+
+            where_clause = " AND ".join(query_conds)
+            sql = f"""
+                SELECT store, current_price, title, url
+                FROM products
+                WHERE store != ?
+                  AND is_in_stock = 1
+                  AND current_price > 0
+                  AND {where_clause}
+                GROUP BY store
+                ORDER BY current_price ASC
+                LIMIT ?
+            """
+            params.append(limit)
+            cursor.execute(sql, tuple(params))
+            results = []
+            for row in cursor.fetchall():
+                results.append({
+                    "store": row["store"],
+                    "price": float(row["current_price"]),
+                    "title": row["title"],
+                    "url": row["url"],
+                })
+            return results
+
+    def get_all_stores(self) -> List[str]:
+        """Returns distinct store names recorded in the database."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT store FROM products WHERE store IS NOT NULL AND store != '' ORDER BY store ASC")
+            return [row["store"] for row in cursor.fetchall()]
+
+    def get_category_counts(self) -> Dict[str, int]:
+        """Returns count of products per category."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT category, COUNT(id) as cnt FROM products WHERE category IS NOT NULL AND category != '' GROUP BY category ORDER BY cnt DESC")
+            return {row["category"]: row["cnt"] for row in cursor.fetchall()}
+
+    def get_product_count(self) -> int:
+        """Returns exact count of products in the database using fast SQL aggregate."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(id) FROM products")
+            row = cursor.fetchone()
+            return row[0] if row else 0
+
+    def checkpoint_wal(self) -> None:
+        """Executes a WAL checkpoint to truncate WAL and SHM journal buffers."""
+        try:
+            with self._get_connection() as conn:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+        except Exception:
+            pass
+
